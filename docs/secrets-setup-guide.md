@@ -17,12 +17,12 @@ This guide walks you through setting up the required GitHub repository secrets f
 
 #### `JIRA_BASE_URL`
 - **Description**: Your Jira Cloud instance URL
-- **Format**: `https://yourcompany.atlassian.net`
+- **Format**: `https://[your-domain].atlassian.net`
 - **Important**: No trailing slash (`/`)
 
 #### `JIRA_EMAIL`
 - **Description**: Email address for Jira API authentication
-- **Format**: `your-email@company.com`
+- **Format**: `[your-email]@[your-domain].com`
 - **Requirements**: Must have appropriate Jira permissions
 
 #### `JIRA_API_TOKEN`
@@ -47,7 +47,7 @@ This guide walks you through setting up the required GitHub repository secrets f
   2. Sign in or create an account
   3. Navigate to API Keys section
   4. Create a new API key
-  5. Copy the key (starts with `sk-ant-api03-...`)
+  5. Copy the key (starts with `sk-ant-api03-`)
 - **Note**: Required for OpenCode to access Claude/Anthropic services
 
 ### 3. Optional Notification Secrets
@@ -89,14 +89,14 @@ Create these secrets in this order:
 
 ```bash
 # Required secrets
-JIRA_BASE_URL=https://yourcompany.atlassian.net
-JIRA_EMAIL=your-email@company.com
-JIRA_API_TOKEN=ATATT3xFfGF0...your-token-here
-ANT_API_KEY=sk-ant-api03-...your-anthropic-key-here
+JIRA_BASE_URL=[your-jira-instance-url]
+JIRA_EMAIL=[your-email-address]
+JIRA_API_TOKEN=[your-jira-api-token]
+ANT_API_KEY=[your-anthropic-api-key]
 
 # Optional notification secrets
-SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
-TEAMS_WEBHOOK_URL=https://outlook.office.com/webhook/...
+SLACK_WEBHOOK_URL=[your-slack-webhook-url]
+TEAMS_WEBHOOK_URL=[your-teams-webhook-url]
 ```
 
 ## Security Best Practices
@@ -118,16 +118,16 @@ TEAMS_WEBHOOK_URL=https://outlook.office.com/webhook/...
 
 ### 1. Test Jira Connection
 ```bash
-# Manual API test (replace with your values)
-curl -u "your-email@company.com:your-api-token" \
-  "https://yourcompany.atlassian.net/rest/api/3/myself"
+# Manual API test (replace with your actual values)
+curl -u "[your-email]:[your-api-token]" \
+  "https://[your-domain].atlassian.net/rest/api/3/myself"
 ```
 
 ### 2. Run Test Workflow
 ```bash
 # Trigger the workflow manually with a test ticket
 gh workflow run jira-opencode-orchestrator.yml \
-  -f jira_ticket_id=TEST-123 \
+  -f jira_ticket_id=[YOUR-TICKET-ID] \
   -f force_rebuild=true
 ```
 
