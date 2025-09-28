@@ -1,0 +1,141 @@
+name: 'Update Jira Ticket'
+description: 'Updates a Jira ticket with comments, transitions, or field updates'
+inputs:
+  ticket-id:
+    description: 'Jira ticket ID'
+    required: true
+  jira-base-url:
+    description: 'Jira base URL'
+    required: true
+  jira-email:
+    description: 'Jira email for authentication'
+    required: true
+  jira-api-token:
+    description: 'Jira API token'
+    required: true
+  action:
+    description: 'Action to perform (comment, transition, update-fields)'
+    required: true
+  comment-text:
+    description: 'Comment text to add'
+    required: false
+  transition-name:
+    description: 'Transition name (e.g., "In Review", "Done")'
+    required: false
+  pr-url:
+    description: 'Pull request URL'
+    required: false
+  generated-files:
+    description: 'List of generated files'
+    required: false
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Add comment to ticket
+      if: inputs.action == 'comment' || inputs.action == 'all'
+      shell: bash
+      run: |
+        COMMENT_TEXT="${{ inputs.comment-text }}"
+        if [ -z "$COMMENT_TEXT" ]; then
+          COMMENT_TEXT="🤖 OpenCode has automatically processed this ticket!"
+          if [ -n "${{ inputs.pr-url }}" ]; then
+            COMMENT_TEXT="$COMMENT_TEXT\n\nPull Request: ${{ inputs.pr-url }}"
+          fi
+          if [ -n "${{ inputs.generated-files }}" ]; then
+            COMMENT_TEXT="$COMMENT_TEXT\n\nGenerated files:\n${{ inputs.generated-files }}"
+          fi
+          COMMENT_TEXT="$COMMENT_TEXT\n\nPlease review the generated code and test the implementation."
+        fi
+        
+        curl -X POST \
+          -u "${{ inputs.jira-email }}:${{ inputs.jira-api-token }}" \
+          -H "Content-Type: application/json" \
+          -H "Accept: application/json" \
+          -d "{
+            \"body\": {
+              \"type\": \"doc\",
+              \"version\": 1,
+              \"content\": [
+                {
+                  \"type\": \"paragraph\",
+                  \"content\": [
+                    {
+                      \"type\": \"text\",
+                      \"text\": \"$COMMENT_TEXT\"
+                    }
+                  ]
+                }
+              ]
+            }
+          }" \
+          "${{ inputs.jira-base-url }}/rest/api/3/issue/${{ inputs.ticket-id }}/comment"
+
+    - name: Transition ticket
+      if: inputs.action == 'transition' || inputs.action == 'all'
+      shell: bash
+      run: |
+        if [ -z "${{ inputs.transition-name }}" ]; then
+          echo "No transition name provided, skipping transition"
+          exit 0
+        fi
+        
+        # Get available transitions
+        TRANSITIONS=$(curl -s \
+          -u "${{ inputs.jira-email }}:${{ inputs.jira-api-token }}" \
+          -H "Accept: application/json" \
+          "${{ inputs.jira-base-url }}/rest/api/3/issue/${{ inputs.ticket-id }}/transitions")
+        
+        # Find the transition ID by name (case-insensitive)
+        TRANSITION_ID=$(echo "$TRANSITIONS" | jq -r --arg name "${{ inputs.transition-name }}" \
+          '.transitions[] | select(.name | test($name; "i")) | .id' | head -1)
+        
+        if [ -n "$TRANSITION_ID" ] && [ "$TRANSITION_ID" != "null" ]; then
+          echo "Transitioning ticket to: ${{ inputs.transition-name }} (ID: $TRANSITION_ID)"
+          
+          curl -X POST \
+            -u "${{ inputs.jira-email }}:${{ inputs.jira-api-token }}" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            -d "{
+              \"transition\": {
+                \"id\": \"$TRANSITION_ID\"
+              }
+            }" \
+            "${{ inputs.jira-base-url }}/rest/api/3/issue/${{ inputs.ticket-id }}/transitions"
+          
+          echo "Ticket transitioned successfully"
+        else
+          echo "Transition '${{ inputs.transition-name }}' not found for ticket ${{ inputs.ticket-id }}"
+          echo "Available transitions:"
+          echo "$TRANSITIONS" | jq -r '.transitions[] | "\(.id): \(.name)"'
+        fi
+
+    - name: Update ticket fields
+      if: inputs.action == 'update-fields' || inputs.action == 'all'
+      shell: bash
+      run: |
+        # Add OpenCode label if not present
+        CURRENT_LABELS=$(curl -s \
+          -u "${{ inputs.jira-email }}:${{ inputs.jira-api-token }}" \
+          -H "Accept: application/json" \
+          "${{ inputs.jira-base-url }}/rest/api/3/issue/${{ inputs.ticket-id }}" \
+          | jq -r '.fields.labels[]')
+        
+        # Check if "opencode-processed" label exists
+        if ! echo "$CURRENT_LABELS" | grep -q "opencode-processed"; then
+          NEW_LABELS=$(echo "$CURRENT_LABELS" | jq -R -s 'split("\n") | map(select(length > 0)) + ["opencode-processed"]')
+          
+          curl -X PUT \
+            -u "${{ inputs.jira-email }}:${{ inputs.jira-api-token }}" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            -d "{
+              \"fields\": {
+                \"labels\": $NEW_LABELS
+              }
+            }" \
+            "${{ inputs.jira-base-url }}/rest/api/3/issue/${{ inputs.ticket-id }}"
+          
+          echo "Added 'opencode-processed' label to ticket"
+        fi

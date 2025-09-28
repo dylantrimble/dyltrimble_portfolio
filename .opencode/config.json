@@ -1,0 +1,113 @@
+{
+  "project": "dyltrimble-portfolio",
+  "framework": "nextjs",
+  "language": "typescript",
+  "styling": "tailwindcss",
+  "version": "1.0.0",
+  "directories": {
+    "components": "apps/portfolio/src/components",
+    "pages": "apps/portfolio/src/app",
+    "data": "data",
+    "docs": "docs",
+    "tests": "apps/portfolio/__tests__",
+    "generated": "apps/portfolio/src/components/generated"
+  },
+  "conventions": {
+    "componentNaming": "PascalCase",
+    "fileNaming": "kebab-case",
+    "testSuffix": ".test.tsx",
+    "storyFilePrefix": "",
+    "storyFileSuffix": ".stories.tsx"
+  },
+  "codeStyle": {
+    "indentation": "2spaces",
+    "quotes": "double",
+    "semicolons": true,
+    "trailingComma": "es5",
+    "maxLineLength": 100,
+    "printWidth": 100
+  },
+  "features": {
+    "typescript": true,
+    "tailwindcss": true,
+    "darkMode": true,
+    "responsive": true,
+    "testing": true,
+    "storybook": false,
+    "a11y": true,
+    "seo": true
+  },
+  "templates": {
+    "component": {
+      "path": "apps/portfolio/src/components",
+      "template": "component.tsx.template",
+      "includeTest": true,
+      "includeStory": false
+    },
+    "page": {
+      "path": "apps/portfolio/src/app",
+      "template": "page.tsx.template",
+      "includeTest": false,
+      "includeStory": false
+    },
+    "api": {
+      "path": "apps/portfolio/src/app/api",
+      "template": "api.ts.template",
+      "includeTest": true,
+      "includeStory": false
+    }
+  },
+  "jira": {
+    "ticketTypes": {
+      "story": {
+        "defaultComponent": "component",
+        "defaultComplexity": "medium"
+      },
+      "bug": {
+        "defaultComponent": "bug-fix",
+        "defaultComplexity": "low"
+      },
+      "task": {
+        "defaultComponent": "component",
+        "defaultComplexity": "medium"
+      },
+      "epic": {
+        "defaultComponent": "page",
+        "defaultComplexity": "high"
+      }
+    },
+    "complexityMapping": {
+      "1": "low",
+      "2": "low",
+      "3": "low",
+      "5": "medium",
+      "8": "medium",
+      "13": "high",
+      "21": "high"
+    },
+    "labelMappings": {
+      "frontend": "component",
+      "backend": "api",
+      "ui": "component",
+      "page": "page",
+      "component": "component",
+      "api": "api",
+      "styling": "style",
+      "bug": "bug-fix"
+    }
+  },
+  "ai": {
+    "prompts": {
+      "codeGeneration": "Generate TypeScript React components using modern patterns, hooks, and Tailwind CSS. Follow the project's coding conventions and ensure accessibility.",
+      "bugFix": "Analyze the issue and provide a clean, maintainable fix that follows TypeScript best practices.",
+      "testing": "Create comprehensive tests using Jest and React Testing Library that cover component functionality and edge cases.",
+      "documentation": "Generate clear, concise documentation with examples and usage instructions."
+    },
+    "constraints": {
+      "maxFileSize": 500,
+      "maxFiles": 10,
+      "requireTests": true,
+      "requireDocumentation": false
+    }
+  }
+}

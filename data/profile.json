@@ -1,0 +1,57 @@
+{
+  "name": "Dylan Trimble",
+  "title": "Full-Stack Developer",
+  "email": "dylan@example.com",
+  "location": "San Francisco, CA",
+  "bio": "Passionate full-stack developer with experience in modern web technologies. I love creating efficient, scalable solutions and learning new technologies.",
+  "avatar": "/images/avatar.jpg",
+  "resume": "/files/dylan-trimble-resume.pdf",
+  "social": {
+    "github": "https://github.com/dyltrimble",
+    "linkedin": "https://linkedin.com/in/dyltrimble",
+    "twitter": "https://twitter.com/dyltrimble",
+    "website": "https://dylantrimble.dev"
+  },
+  "skills": {
+    "frontend": ["React", "Next.js", "Vue.js", "TypeScript", "Tailwind CSS", "HTML5", "CSS3"],
+    "backend": ["Node.js", "Python", "Express", "FastAPI", "PostgreSQL", "MongoDB", "Redis"],
+    "tools": ["Git", "Docker", "AWS", "Vercel", "Netlify", "GitHub Actions", "Jest"],
+    "other": ["GraphQL", "REST APIs", "WebSockets", "CI/CD", "Agile", "Test-Driven Development"]
+  },
+  "experience": [
+    {
+      "company": "Tech Startup Inc.",
+      "position": "Senior Full-Stack Developer",
+      "startDate": "2023-01-01",
+      "endDate": null,
+      "description": "Lead developer responsible for architecting and building scalable web applications using React, Node.js, and cloud technologies.",
+      "highlights": [
+        "Built and deployed 5+ production applications serving 10,000+ users",
+        "Implemented CI/CD pipelines reducing deployment time by 60%",
+        "Mentored junior developers and established coding standards"
+      ]
+    },
+    {
+      "company": "Digital Agency Co.",
+      "position": "Full-Stack Developer",
+      "startDate": "2021-06-01",
+      "endDate": "2022-12-31",
+      "description": "Developed custom web solutions for clients across various industries using modern JavaScript frameworks and cloud services.",
+      "highlights": [
+        "Delivered 15+ client projects on time and within budget",
+        "Improved application performance by 40% through optimization",
+        "Collaborated with design teams to create pixel-perfect implementations"
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "University of California, Berkeley",
+      "degree": "Bachelor of Science in Computer Science",
+      "startDate": "2017-08-01",
+      "endDate": "2021-05-01",
+      "gpa": "3.8",
+      "honors": ["Dean's List", "Computer Science Honor Society"]
+    }
+  ]
+}

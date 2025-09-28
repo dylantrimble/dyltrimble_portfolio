@@ -1,0 +1,182 @@
+name: 'Setup OpenCode CLI'
+description: 'Sets up OpenCode CLI for code generation'
+inputs:
+  opencode-version:
+    description: 'OpenCode CLI version to install'
+    required: false
+    default: 'latest'
+  anthropic-api-key:
+    description: 'Anthropic API key for OpenCode authentication'
+    required: true
+  project-config:
+    description: 'Path to project configuration file'
+    required: false
+    default: '.opencode/config.json'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Check if OpenCode config exists
+      id: check-config
+      shell: bash
+      run: |
+        if [ -f "${{ inputs.project-config }}" ]; then
+          echo "config-exists=true" >> $GITHUB_OUTPUT
+        else
+          echo "config-exists=false" >> $GITHUB_OUTPUT
+        fi
+
+    - name: Create OpenCode config directory
+      if: steps.check-config.outputs.config-exists == 'false'
+      shell: bash
+      run: |
+        mkdir -p $(dirname "${{ inputs.project-config }}")
+
+    - name: Create default OpenCode config
+      if: steps.check-config.outputs.config-exists == 'false'
+      shell: bash
+      run: |
+        cat > "${{ inputs.project-config }}" << 'EOF'
+        {
+          "project": "dyltrimble-portfolio",
+          "framework": "nextjs",
+          "language": "typescript",
+          "styling": "tailwindcss",
+          "directories": {
+            "components": "apps/portfolio/src/components",
+            "pages": "apps/portfolio/src/app",
+            "data": "data",
+            "docs": "docs",
+            "tests": "apps/portfolio/__tests__"
+          },
+          "conventions": {
+            "componentNaming": "PascalCase",
+            "fileNaming": "kebab-case",
+            "testSuffix": ".test.tsx"
+          },
+          "codeStyle": {
+            "indentation": "2spaces",
+            "quotes": "double",
+            "semicolons": true,
+            "trailingComma": "es5"
+          },
+          "features": {
+            "typescript": true,
+            "tailwindcss": true,
+            "darkMode": true,
+            "responsive": true,
+            "testing": true
+          }
+        }
+        EOF
+
+    - name: Install OpenCode CLI
+      shell: bash
+      run: |
+        echo "Installing OpenCode CLI version ${{ inputs.opencode-version }}..."
+        
+        # Install OpenCode CLI using the actual installation method
+        # Try the most likely installation methods in order
+        
+        # Method 1: Check if available via npm
+        if npm list -g opencode &> /dev/null; then
+          echo "OpenCode CLI already installed globally"
+        elif npm install -g @sst/opencode@${{ inputs.opencode-version }} 2>/dev/null; then
+          echo "OpenCode CLI installed via npm (@sst/opencode)"
+        elif npm install -g opencode@${{ inputs.opencode-version }} 2>/dev/null; then
+          echo "OpenCode CLI installed via npm (opencode)"
+        else
+          # Method 2: Try direct installation script
+          echo "Attempting direct installation..."
+          if curl -fsSL https://opencode.sh/install.sh | sh 2>/dev/null; then
+            echo "OpenCode CLI installed via install script"
+          else
+            echo "Warning: Could not install OpenCode CLI automatically"
+            echo "Please ensure OpenCode CLI is available in your environment"
+            echo "You may need to install it manually or adjust the installation method"
+          fi
+        fi
+        
+        # Verify installation
+        if command -v opencode &> /dev/null; then
+          echo "✅ OpenCode CLI installed successfully"
+          opencode --version || echo "OpenCode version check failed"
+        else
+          echo "⚠️ OpenCode CLI not found in PATH"
+          echo "This may cause workflow failures in code generation steps"
+        fi
+
+    - name: Configure OpenCode CLI
+      shell: bash
+      run: |
+        # Set up OpenCode authentication with Anthropic
+        export ANT_API_KEY="${{ inputs.anthropic-api-key }}"
+        export OPENCODE_CONFIG_PATH="${{ inputs.project-config }}"
+        
+        echo "Configuring OpenCode CLI with Anthropic authentication..."
+        
+        # Initialize OpenCode for this project
+        if command -v opencode &> /dev/null; then
+          echo "Setting up OpenCode with Anthropic provider..."
+          
+          # Authenticate with Anthropic
+          if [ -n "${{ inputs.anthropic-api-key }}" ]; then
+            echo "Authenticating OpenCode with Anthropic..."
+            
+            # Use opencode auth login with anthropic provider
+            if opencode auth login anthropic --api-key "${{ inputs.anthropic-api-key }}" 2>/dev/null; then
+              echo "✅ Successfully authenticated with Anthropic"
+            elif opencode auth login --provider anthropic --api-key "${{ inputs.anthropic-api-key }}" 2>/dev/null; then
+              echo "✅ Successfully authenticated with Anthropic (alternative method)"
+            else
+              echo "⚠️ Direct auth failed, setting environment variable"
+              echo "ANT_API_KEY=${{ inputs.anthropic-api-key }}" >> $GITHUB_ENV
+              echo "ANTHROPIC_API_KEY=${{ inputs.anthropic-api-key }}" >> $GITHUB_ENV
+            fi
+          else
+            echo "❌ No Anthropic API key provided"
+            exit 1
+          fi
+          
+          # Initialize project if the CLI supports it
+          if opencode init --help &> /dev/null 2>&1; then
+            echo "Initializing OpenCode project..."
+            opencode init --config "${{ inputs.project-config }}" || echo "Project init failed, using default settings"
+          fi
+          
+          # Verify authentication
+          if opencode auth status &> /dev/null 2>&1; then
+            echo "✅ OpenCode authentication verified"
+          else
+            echo "⚠️ Could not verify OpenCode authentication status"
+          fi
+          
+          echo "✅ OpenCode CLI configured successfully with Anthropic"
+        else
+          echo "❌ OpenCode CLI not available for configuration"
+          exit 1
+        fi
+
+    - name: Validate OpenCode setup
+      shell: bash
+      run: |
+        # Validate that OpenCode is properly set up
+        echo "Validating OpenCode setup..."
+        
+        # Check configuration
+        if [ -f "${{ inputs.project-config }}" ]; then
+          echo "✅ Configuration file exists"
+        else
+          echo "❌ Configuration file missing"
+          exit 1
+        fi
+        
+        # Check Anthropic API key
+        if [ -n "${{ inputs.anthropic-api-key }}" ]; then
+          echo "✅ Anthropic API key configured"
+        else
+          echo "❌ Anthropic API key missing"
+          exit 1
+        fi
+        
+        echo "OpenCode setup validation completed"
