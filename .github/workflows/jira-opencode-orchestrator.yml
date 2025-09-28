@@ -1,0 +1,122 @@
+name: Jira OpenCode Orchestrator
+
+on:
+  workflow_dispatch:
+    inputs:
+      jira_ticket_id:
+        description: 'Jira ticket ID (e.g., PROJ-123)'
+        required: true
+        type: string
+      force_rebuild:
+        description: 'Force rebuild even if branch exists'
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    # Check for new "opencode" labeled tickets every 30 minutes during business hours
+    - cron: '*/30 9-17 * * 1-5'
+
+env:
+  JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+  JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+  JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+  ANT_API_KEY: ${{ secrets.ANT_API_KEY }}
+
+jobs:
+  check-jira-tickets:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      tickets: ${{ steps.find-tickets.outputs.tickets }}
+    steps:
+      - name: Find tickets with opencode label
+        id: find-tickets
+        run: |
+          # Use JQL to find tickets with "opencode" label that are in "To Do" or "In Progress" status
+          TICKETS=$(curl -s \
+            -u "${{ secrets.JIRA_EMAIL }}:${{ secrets.JIRA_API_TOKEN }}" \
+            -H "Accept: application/json" \
+            "${{ secrets.JIRA_BASE_URL }}/rest/api/3/search?jql=labels%20%3D%20%22opencode%22%20AND%20status%20in%20(%22To%20Do%22%2C%20%22In%20Progress%22)&fields=key,summary,description,labels,status,customfield_10016" \
+            | jq -c '.issues[]')
+          
+          echo "Found tickets:"
+          echo "$TICKETS"
+          echo "tickets=$TICKETS" >> $GITHUB_OUTPUT
+
+  process-manual-ticket:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      ticket_data: ${{ steps.fetch-ticket.outputs.ticket_data }}
+      should_process: ${{ steps.fetch-ticket.outputs.should_process }}
+    steps:
+      - name: Fetch Jira ticket details
+        id: fetch-ticket
+        run: |
+          TICKET_DATA=$(curl -s \
+            -u "${{ secrets.JIRA_EMAIL }}:${{ secrets.JIRA_API_TOKEN }}" \
+            -H "Accept: application/json" \
+            "${{ secrets.JIRA_BASE_URL }}/rest/api/3/issue/${{ github.event.inputs.jira_ticket_id }}?expand=comments,changelog" \
+            | jq -c '.')
+          
+          # Check if ticket has "opencode" label
+          HAS_OPENCODE_LABEL=$(echo "$TICKET_DATA" | jq -r '.fields.labels[]? | select(. == "opencode")' | wc -l)
+          
+          if [ "$HAS_OPENCODE_LABEL" -gt 0 ] || [ "${{ github.event.inputs.force_rebuild }}" == "true" ]; then
+            echo "should_process=true" >> $GITHUB_OUTPUT
+            echo "ticket_data=$TICKET_DATA" >> $GITHUB_OUTPUT
+          else
+            echo "should_process=false" >> $GITHUB_OUTPUT
+            echo "Ticket does not have 'opencode' label and force_rebuild is false"
+          fi
+
+  process-tickets:
+    needs: [check-jira-tickets, process-manual-ticket]
+    if: always() && (needs.check-jira-tickets.outputs.tickets != '' || needs.process-manual-ticket.outputs.should_process == 'true')
+    strategy:
+      matrix:
+        ticket: ${{ fromJson(needs.check-jira-tickets.outputs.tickets || '[{}]') }}
+      max-parallel: 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set ticket data
+        id: set-ticket
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            echo "ticket_data=${{ needs.process-manual-ticket.outputs.ticket_data }}" >> $GITHUB_OUTPUT
+          else
+            echo "ticket_data=${{ toJson(matrix.ticket) }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Extract ticket information
+        id: extract-info
+        run: |
+          TICKET_DATA='${{ steps.set-ticket.outputs.ticket_data }}'
+          
+          TICKET_KEY=$(echo "$TICKET_DATA" | jq -r '.key')
+          SUMMARY=$(echo "$TICKET_DATA" | jq -r '.fields.summary')
+          DESCRIPTION=$(echo "$TICKET_DATA" | jq -r '.fields.description.content[]?.content[]?.text // .fields.description // ""')
+          STORY_POINTS=$(echo "$TICKET_DATA" | jq -r '.fields.customfield_10016 // "0"')
+          STATUS=$(echo "$TICKET_DATA" | jq -r '.fields.status.name')
+          ASSIGNEE=$(echo "$TICKET_DATA" | jq -r '.fields.assignee.displayName // "Unassigned"')
+          
+          echo "ticket_key=$TICKET_KEY" >> $GITHUB_OUTPUT
+          echo "summary=$SUMMARY" >> $GITHUB_OUTPUT
+          echo "description=$DESCRIPTION" >> $GITHUB_OUTPUT
+          echo "story_points=$STORY_POINTS" >> $GITHUB_OUTPUT
+          echo "status=$STATUS" >> $GITHUB_OUTPUT
+          echo "assignee=$ASSIGNEE" >> $GITHUB_OUTPUT
+          
+          # Create branch name from ticket key
+          BRANCH_NAME="feature/$(echo $TICKET_KEY | tr '[:upper:]' '[:lower:]')"
+          echo "branch_name=$BRANCH_NAME" >> $GITHUB_OUTPUT
+
+      - name: Call ticket processing workflow
+        uses: ./.github/workflows/process-jira-ticket.yml
+        with:
+          ticket_key: ${{ steps.extract-info.outputs.ticket_key }}
+          ticket_summary: ${{ steps.extract-info.outputs.summary }}
+          ticket_description: ${{ steps.extract-info.outputs.description }}
+          story_points: ${{ steps.extract-info.outputs.story_points }}
+          branch_name: ${{ steps.extract-info.outputs.branch_name }}
+          assignee: ${{ steps.extract-info.outputs.assignee }}

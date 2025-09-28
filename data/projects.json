@@ -1,0 +1,44 @@
+[
+  {
+    "id": "1",
+    "title": "E-commerce Platform",
+    "description": "A full-stack e-commerce solution built with Next.js, TypeScript, and Stripe integration.",
+    "longDescription": "This comprehensive e-commerce platform features user authentication, product catalog management, shopping cart functionality, and secure payment processing through Stripe. Built with modern web technologies including Next.js for server-side rendering, TypeScript for type safety, and Tailwind CSS for responsive design.",
+    "technologies": ["Next.js", "TypeScript", "Tailwind CSS", "Stripe", "PostgreSQL", "Prisma"],
+    "github": "https://github.com/dyltrimble/ecommerce-platform",
+    "demo": "https://ecommerce-demo.vercel.app",
+    "image": "/images/projects/ecommerce.jpg",
+    "featured": true,
+    "status": "completed",
+    "startDate": "2024-01-15",
+    "endDate": "2024-03-20"
+  },
+  {
+    "id": "2",
+    "title": "Task Management App",
+    "description": "A collaborative task management application with real-time updates and team features.",
+    "longDescription": "A modern task management application that enables teams to collaborate effectively with real-time updates, drag-and-drop functionality, deadline tracking, and team member assignments. Features include project boards, task priorities, file attachments, and comprehensive notification system.",
+    "technologies": ["React", "Node.js", "Socket.io", "MongoDB", "Express", "JWT"],
+    "github": "https://github.com/dyltrimble/task-manager",
+    "demo": "https://taskmanager-demo.herokuapp.com",
+    "image": "/images/projects/taskmanager.jpg",
+    "featured": true,
+    "status": "completed",
+    "startDate": "2023-10-01",
+    "endDate": "2023-12-15"
+  },
+  {
+    "id": "3",
+    "title": "Weather Dashboard",
+    "description": "A responsive weather dashboard with location-based forecasts and interactive maps.",
+    "longDescription": "An intuitive weather dashboard that provides comprehensive weather information including current conditions, 7-day forecasts, interactive maps, and weather alerts. Features geolocation support, multiple city tracking, and beautiful data visualizations using Chart.js.",
+    "technologies": ["Vue.js", "TypeScript", "Chart.js", "OpenWeather API", "Mapbox"],
+    "github": "https://github.com/dyltrimble/weather-dashboard",
+    "demo": "https://weather-dashboard-vue.netlify.app",
+    "image": "/images/projects/weather.jpg",
+    "featured": false,
+    "status": "completed",
+    "startDate": "2023-08-10",
+    "endDate": "2023-09-25"
+  }
+]

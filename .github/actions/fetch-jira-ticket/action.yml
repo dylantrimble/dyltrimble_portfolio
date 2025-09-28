@@ -1,0 +1,103 @@
+name: 'Fetch Jira Ticket'
+description: 'Fetches a Jira ticket with all relevant information'
+inputs:
+  ticket-id:
+    description: 'Jira ticket ID (e.g., PROJ-123)'
+    required: true
+  jira-base-url:
+    description: 'Jira base URL'
+    required: true
+  jira-email:
+    description: 'Jira email for authentication'
+    required: true
+  jira-api-token:
+    description: 'Jira API token'
+    required: true
+outputs:
+  ticket-data:
+    description: 'Complete ticket data as JSON'
+    value: ${{ steps.fetch.outputs.ticket-data }}
+  ticket-key:
+    description: 'Ticket key'
+    value: ${{ steps.parse.outputs.ticket-key }}
+  summary:
+    description: 'Ticket summary'
+    value: ${{ steps.parse.outputs.summary }}
+  description:
+    description: 'Ticket description'
+    value: ${{ steps.parse.outputs.description }}
+  labels:
+    description: 'Ticket labels'
+    value: ${{ steps.parse.outputs.labels }}
+  story-points:
+    description: 'Story points'
+    value: ${{ steps.parse.outputs.story-points }}
+  status:
+    description: 'Ticket status'
+    value: ${{ steps.parse.outputs.status }}
+  assignee:
+    description: 'Ticket assignee'
+    value: ${{ steps.parse.outputs.assignee }}
+  has-opencode-label:
+    description: 'Whether ticket has opencode label'
+    value: ${{ steps.parse.outputs.has-opencode-label }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Fetch ticket data
+      id: fetch
+      shell: bash
+      run: |
+        TICKET_DATA=$(curl -s \
+          -u "${{ inputs.jira-email }}:${{ inputs.jira-api-token }}" \
+          -H "Accept: application/json" \
+          "${{ inputs.jira-base-url }}/rest/api/3/issue/${{ inputs.ticket-id }}?expand=comments,changelog,renderedFields" \
+          | jq -c '.')
+        
+        if echo "$TICKET_DATA" | jq -e '.errorMessages' > /dev/null; then
+          echo "Error fetching ticket: $(echo "$TICKET_DATA" | jq -r '.errorMessages[]')"
+          exit 1
+        fi
+        
+        echo "ticket-data=$TICKET_DATA" >> $GITHUB_OUTPUT
+
+    - name: Parse ticket information
+      id: parse
+      shell: bash
+      run: |
+        TICKET_DATA='${{ steps.fetch.outputs.ticket-data }}'
+        
+        TICKET_KEY=$(echo "$TICKET_DATA" | jq -r '.key')
+        SUMMARY=$(echo "$TICKET_DATA" | jq -r '.fields.summary')
+        
+        # Handle different description formats (ADF vs plain text)
+        if echo "$TICKET_DATA" | jq -e '.fields.description.content' > /dev/null 2>&1; then
+          # ADF format
+          DESCRIPTION=$(echo "$TICKET_DATA" | jq -r '.fields.description.content[]?.content[]?.text // ""' | tr '\n' ' ')
+        else
+          # Plain text or rendered format
+          DESCRIPTION=$(echo "$TICKET_DATA" | jq -r '.renderedFields.description // .fields.description // ""')
+        fi
+        
+        LABELS=$(echo "$TICKET_DATA" | jq -r '.fields.labels | join(",")')
+        STORY_POINTS=$(echo "$TICKET_DATA" | jq -r '.fields.customfield_10016 // "0"')
+        STATUS=$(echo "$TICKET_DATA" | jq -r '.fields.status.name')
+        ASSIGNEE=$(echo "$TICKET_DATA" | jq -r '.fields.assignee.displayName // "Unassigned"')
+        
+        # Check for opencode label
+        HAS_OPENCODE_LABEL=$(echo "$TICKET_DATA" | jq -r '.fields.labels[]? | select(. == "opencode")' | wc -l | tr -d ' ')
+        if [ "$HAS_OPENCODE_LABEL" -gt 0 ]; then
+          HAS_OPENCODE_LABEL="true"
+        else
+          HAS_OPENCODE_LABEL="false"
+        fi
+        
+        echo "ticket-key=$TICKET_KEY" >> $GITHUB_OUTPUT
+        echo "summary=$SUMMARY" >> $GITHUB_OUTPUT
+        echo "description=$DESCRIPTION" >> $GITHUB_OUTPUT
+        echo "labels=$LABELS" >> $GITHUB_OUTPUT
+        echo "story-points=$STORY_POINTS" >> $GITHUB_OUTPUT
+        echo "status=$STATUS" >> $GITHUB_OUTPUT
+        echo "assignee=$ASSIGNEE" >> $GITHUB_OUTPUT
+        echo "has-opencode-label=$HAS_OPENCODE_LABEL" >> $GITHUB_OUTPUT
